@@ -1053,6 +1053,16 @@ la fenêtre du client.
   continuaient. Avec un hôte 0.3.13 ou plus ancien, la demande est ignorée.
 - **Démontage** : un client qui confirme « démonter » le demande à l'hôte, dont le jeu le fait ;
   un bâtiment détruit pour de bon chez l'hôte (démonté, détruit) disparaît chez tout le monde.
+- **Amélioration** (bouton « UPGRADE » du panneau, 0.3.7 ; fermes et murs 0.3.10) : chez un client, le clic est
+  demandé à l'hôte, qui améliore le bâtiment avec la fonction du jeu ; chaque client rejoue ensuite l'amélioration
+  sur sa copie. Un clic de l'hôte est rejoué de même. Le niveau suivant est un chantier : les ouvriers le bâtissent
+  comme un autre. Les classes qui ont leur propre amélioration (ferme, mur) passent par la leur.
+  **Vérifié en jeu le 07/12** (`coop_test.py defenses`, vitesse 1) : le client pose et bâtit un Mur Improvisé avec son
+  perso (même avancement et mêmes matériaux des deux côtés), son UPGRADE en fait le Mur Défensif II chez l'hôte et chez
+  lui ; une Tourelle Harpon et un Mannequin Exerc. sont améliorés par le client puis par l'hôte, identiques partout, et
+  la tourelle vise le même point chez le client. **Pas encore vérifié** : le perso du client qui bâtit le niveau
+  amélioré, qui prend une tourelle finie et qui s'entraîne sur un mannequin fini (le test manquait de matériaux), ni
+  aux vitesses 2 et 3.
 - **Achat** : un client qui confirme l'achat d'un bâtiment à vendre le demande à l'hôte, qui vérifie
   l'argent et achète ; ensuite chaque client rejoue l'achat avec la fonction du jeu (le bâtiment
   devient à nous, portes comprises). Un achat fait par l'hôte est rejoué de même.

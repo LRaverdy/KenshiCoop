@@ -2,6 +2,29 @@
 
 Remontés par les parties entre amis. Chaque entrée garde la date et ce qu'on a vu.
 
+## 7 décembre 2026 : murs, améliorations, tourelles, mannequins par un client (demande de l'utilisateur)
+
+« Il faut que les murs, les améliorations des murs, les tourelles et les mannequins soient posables, améliorables et
+utilisables par les clients de bout en bout. » Nouvelle expérience `python tools/coop_test.py defenses [--speed 2]`
+(branche `fix-defenses`, docs/TESTS.md). Aucun correctif du mod n'a été nécessaire jusqu'ici : chaque échec vu venait
+du test lui-même.
+
+- **Vérifié en jeu (07/12, 19:30-19:48, vitesse 1)** : le client pose un Mur Improvisé (`3005-Walls.mod`) et le bâtit
+  avec son perso (avancement 0,1 → 1,0 identique, mêmes matériaux) ; son UPGRADE en fait le Mur Défensif II
+  (`3004-Walls.mod`) chez l'hôte et chez lui, l'ancien modèle disparu partout (point 1 du 6/11 : le mur, vérifié par un
+  client). Tourelle Harpon : posée par le client, amélioration en MkII par le client puis par l'hôte, identiques
+  partout ; visée tournée par l'hôte, même point chez le client. Mannequin Exerc. MkI : posé par le client, MkII par le
+  client, MkIII par l'hôte, identiques partout. Inventaires identiques à la fin.
+- **Reste à vérifier** (prochain passage en jeu, puis `--speed 2` et `--speed 3`) : le perso du client qui bâtit le
+  niveau amélioré, la tourelle et le mannequin (le test donnait les plaques en alliage de cuivre au lieu des plaques
+  de fer, et l'inventaire plein refusait le reste : corrigé dans le test, sac porté et plaques `42159` d'abord) ; le
+  perso du client qui **prend une tourelle finie** (ordre 146, accepté par l'hôte : la tourelle compte comme machine) ;
+  l'**entraînement sur un mannequin fini** et l'expérience gagnée ; l'amélioration d'un mur par l'**hôte** (second mur
+  du test). Le second passage du 07/12 (20:03) ne compte pas : une sonde lancée à la main a envoyé la commande de test
+  `host` au client, qui a coupé sa connexion.
+- Le Mur Défensif II ne propose plus d'amélioration (`target268=none`) dans ce jeu de données : un mur n'a qu'un
+  niveau au-dessus du Mur Improvisé.
+
 ## 6 novembre 2026, soir : partie en v0.3.9 avec rob1, plopette et nass4 (journal de l'hôte `KenshiCoop.log`, 21:05-)
 
 Correctifs des points 1, 2 et 3 publiés en **v0.3.10** le soir même (à la demande de l'utilisateur, pour un
