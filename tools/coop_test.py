@@ -5732,6 +5732,83 @@ def exp_trainresync(host, cli):
     summary()
 
 
+def exp_foodshare(host, cli, food="Pain"):
+    """0.3.15 (A_FAIRE 23/11 point 3): food in another player's backpack. A host character wears a backpack
+    with food in it; the client's character, next to it with no food of its own, gets hungry: with the
+    game's "Share Food" option it eats from that backpack (the host's game decides, as within a squad).
+    The food leaves the host character's backpack, the client's character is fed, the same on the client."""
+    own = _night_setup(host, cli, "nourriture")
+    if own is None:
+        summary()
+        return
+    # each player has squads of their own in a real game (the save puts everyone in one: the game alone shares there)
+    me = client_char_name()
+    log("client's character in a squad of its own (client's squad window):", cmd(cli, f"squadmove {me} new"))
+    time.sleep(4)
+    sq = cmd(host, "squads")[1]
+    log("squads (host):", sq[:400])
+    alone = any(part.strip().split(":", 1)[-1].strip() == me.replace("_", " ") for part in sq.split("|")[1:])
+    check("nourriture : le perso du client seul dans son escouade chez l'hote", alone, sq[:300])
+    # squad indices change with the squads and differ between games: every command names its character
+    other = next((part.split(":", 1)[1].split()[0] for part in sq.split("|")[1:] if ":" in part and me.replace("_", " ") not in part), "")
+
+    def idx(pid, name):
+        r = cmd(pid, f"squadidx {name}")[1]
+        return int(r.split()[1]) if r.startswith("ok") else -1
+
+    own, hidx, own_c, hidx_c = idx(host, me), idx(host, other), idx(cli, me), idx(cli, other)
+    log(f"client's character {me}: index {own} (host) / {own_c} (client); host's character {other}: {hidx} / {hidx_c}")
+    if min(own, hidx, own_c, hidx_c) < 0:
+        check("nourriture : les deux persos retrouves par leur nom", False, f"{own} {hidx} {own_c} {hidx_c}")
+        summary()
+        return
+    p = cmd(host, f"pos {hidx}")[1].split()
+    x, y, z = (float(v) for v in p[1].split(","))
+    log("client's character next to the host's:", cmd(host, f"teleport {own} {x + 15:.0f} {y + 5:.0f} {z:.0f}"))
+    log("host's character wears a backpack:", cmd(host, f"wearbag {hidx}"))
+    g = cmd(host, f"giveitem {food} 1 {hidx}")[1]   # its sid (the food stays in the host character's own inventory: not shared)
+    sid = g.split()[1] if g.startswith("ok") else ""
+    check("nourriture : un modele de nourriture trouve", bool(sid), g)
+    if not sid:
+        summary()
+        return
+    log("food into its backpack:", cmd(host, f"bagitem {sid} 5 {hidx}"))
+    log("client's character carries:", cmd(host, f"invitems squad{own}")[1][:300])
+    time.sleep(3)
+
+    def bag_food(pid):
+        t = cmd(pid, f"baginv squad{hidx if pid == host else hidx_c}")[1]
+        return sum(int(m.group(1)) for m in re.finditer(re.escape(sid) + r":(\d+)", t))
+
+    def hunger(pid):
+        m = re.search(r"hunger=([-\d.]+)", cmd(pid, f"hunger {own if pid == host else own_c}")[1])
+        return float(m.group(1)) if m else -1.0
+
+    b0h, b0c = bag_food(host), bag_food(cli)
+    check("nourriture : le sac de l'hote a la nourriture, pareil chez le client", b0h >= 5 and b0h == b0c, f"hote {b0h} / client {b0c}")
+    # the game's hunger runs 0..3 (3: full; the food check shares below 2.25, eats its own below 2.1)
+    cmd(host, f"hunger {hidx} 3")
+    mark = len(host_log())   # before the hunger: the game looks for food within the same frame
+    log("client's character made hungry:", cmd(host, f"hunger {own} 1.5"))
+    t0, ate = time.time(), False
+    while time.time() - t0 < 90:
+        time.sleep(5)
+        log(f"t={int(time.time() - t0)}s host: {cmd(host, f'hunger {own}')[1]} bag {bag_food(host)} | client: hunger {hunger(cli)} bag {bag_food(cli)}")
+        if bag_food(host) < b0h:
+            ate = True
+            break
+    time.sleep(4)
+    shared = [l for l in host_log()[mark:].splitlines() if "food:" in l]
+    log("host food lines:", shared[:3])
+    check("nourriture : le perso du client mange dans le sac du perso de l'hote", ate, f"{b0h} -> {bag_food(host)}")
+    digest = re.search(r"c4bc=([-\d.]+)", cmd(host, f"hunger {own}")[1])   # MedicalSystem +0x64: food eaten, not digested yet
+    check("nourriture : il est nourri (hote)", hunger(host) > 1.5 or (digest and float(digest.group(1)) > 0), cmd(host, f"hunger {own}")[1])
+    check("nourriture : par le partage entre escouades du mod (ligne 'food:' chez l'hote)", bool(shared), shared[:1])
+    check("nourriture : meme sac chez le client", bag_food(cli) == bag_food(host), f"hote {bag_food(host)} / client {bag_food(cli)}")
+    check("nourriture : meme faim chez le client", abs(hunger(cli) - hunger(host)) < 5, f"hote {hunger(host)} / client {hunger(cli)}")
+    summary()
+
+
 def exp_sneakwatch(host, clis):
     """0.3.5 (A_FAIRE 16/10 point 8): the first client's character goes into stealth (its own SNEAK toggle)
     and walks (its own move order), at speeds 1, 2 and 3. Seen by the host, by that player and by the
@@ -11333,7 +11410,8 @@ def main():
         e2.add_argument("--keep", action="store_true")
     # 0.3.5 night-posture (A_FAIRE 16/10 points 7, 8, 10, 12)
     for name_, hlp_, save_ in (("kowake", "10: the client's character (free, escaped slave) and an NPC knocked out, then awake: up on the client", "kctest_base"),
-                               ("trainresync", "7: the client trains on a dummy, the host resyncs it: no training order nor progress bar left", "kctest_base")):
+                               ("trainresync", "7: the client trains on a dummy, the host resyncs it: no training order nor progress bar left", "kctest_base"),
+                               ("foodshare", "0.3.15: the client's hungry character eats from the backpack of a host character next to it", "kctest_base")):
         sp_ = sub.add_parser(name_, help=hlp_)
         sp_.add_argument("--save", default=save_)
         sp_.add_argument("--keep", action="store_true")
@@ -11664,6 +11742,8 @@ def main():
             exp_kowake(host, cli)
         elif a.what == "trainresync":   # 0.3.5 night-posture
             exp_trainresync(host, cli)
+        elif a.what == "foodshare":   # 0.3.15
+            exp_foodshare(host, cli)
         elif a.what == "nightbeds":   # 0.3.5 night-posture
             exp_nightbeds(host, cli, a.minutes)
         elif a.what == "lootswap":

@@ -973,6 +973,20 @@ la fenêtre du client.
 - **Limites** :
   - la détection des objets volés à la revente n'est tirée que par le jeu du client.
 
+### Nourriture partagée entre joueurs ✅ (0.3.15, testé en jeu le 7/12)
+- Le jeu a une option « Partager la nourriture » : un perso affamé mange dans le sac à dos des membres de
+  **son escouade** à 20 m au plus. Chaque joueur a ses propres escouades : la nourriture du sac d'un ami
+  n'était jamais mangée (signalé le 23/11).
+- Chez l'hôte, cette recherche voit maintenant aussi les persos des escouades des autres joueurs : un perso
+  affamé mange dans le sac à dos porté par n'importe quel perso joueur à 20 m, son escouade d'abord. Mêmes
+  règles que le jeu : option cochée chez l'hôte, sacs à dos seulement (pas l'inventaire du perso), même
+  portée. Ce qui est mangé disparaît du sac partout (synchronisation habituelle des sacs).
+- Test : `coop_test.py foodshare` (le perso du client, seul dans son escouade et affamé, à côté d'un perso de
+  l'hôte qui porte du pain dans son sac). Le 7/12 : le pain quitte le sac (5 → 4) chez l'hôte et chez le client,
+  journal de l'hôte « food: Coucoudz 2 is hungry: looks in the backpacks of its squad (1) and of the other
+  player squads (5) ».
+- Détails : MOTEUR.md, « Nourriture partagée dans l'escouade ».
+
 ### Marchands ambulants et sacs à dos 🟡 (implémenté, protocole 33, à vérifier en jeu)
 - **Le joueur** commerce avec une caravane ou un nomade (un marchand sans bâtiment) comme avec un
   marchand de ville : la fenêtre du jeu s'ouvre chez lui avec le vrai stock, même pendant que la

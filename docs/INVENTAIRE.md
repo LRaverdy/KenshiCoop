@@ -22,6 +22,7 @@ protocole 33, environ 25 500 lignes). L'état de chaque fonctionnalité au sens 
 | Population de PNJ, cadavres | hook CreateRandomCharacter, AIPeriodicUpdate, Squads | vérifié en jeu |
 | Escouades, ordres permanents, style | Squads, hook SetStandingOrder, Progress | vérifié en jeu |
 | Compétences, XP, argent | hook IncreaseStat, Progress | vérifié en jeu |
+| Nourriture partagée entre les escouades des joueurs (0.3.15) | hook CharacterPlatoon `0x791B10` (`hk_platoonOf`, hôte, à la boucle « Partager la nourriture » seulement) | vérifié en jeu (`foodshare`) |
 | Outils en main (pioche...) | `kenshi.cpp` JobTool/SetHandTool, `world.cpp` ReadTool/ApplyTool, champ `CharProgress.tool` | jamais testé en partie |
 | Dialogues, conversations | hooks Say, SetInDialog, SetResponses..., Dialog/DialogReply | vérifié en jeu |
 | Ordres d'un client | hooks AddOrderSelected, AddTaskNearest, AddJobSelected, NewPlayerTaskSelected, SetOrderSelected, StopCharactersMovement, PlayerMoveOrderDefault ; Command | vérifié en jeu (suppression de tâche non gérée) |

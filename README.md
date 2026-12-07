@@ -206,6 +206,9 @@ rapport avec les journaux de tout le monde dans `KenshiCoop_bugs\`, et le chat c
   sortir, empiler (une unité posée sur une unité fait une pile, comme dans le jeu) et lâcher au sol
   depuis son sac passent par l'hôte sans abîmer le sac (v0.3.2 : corrige les plantages de l'hôte du
   11 octobre ; à vérifier en jeu).
+- **Nourriture entre joueurs** (v0.3.15) : avec l'option du jeu « Partager la nourriture » (celle de l'hôte),
+  un perso affamé mange aussi dans le sac à dos des persos des autres joueurs à 20 m, plus seulement dans
+  ceux de sa propre escouade.
 - **Fouille** : clic droit « Fouiller » sur un personnage K.-O. ou mort, ou sur un **coffre, une
   étagère ou un coffre-fort**. Ton personnage y va, puis la fenêtre du jeu s'ouvre ; chaque objet
   déplacé est rejoué par l'hôte. Toutes les créatures se fouillent, des humains aux animaux, même

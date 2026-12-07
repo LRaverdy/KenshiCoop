@@ -3391,6 +3391,39 @@ std::string Execute(kc::Session& s, KenshiWorld& w, bool live, std::istringstrea
         return b;
     }
     if (cmd == "closewindows") return kenshi::CloseInventoryWindows() ? "ok" : "err";   // every inventory / trade window here
+    if (cmd == "hunger") {   // hunger <squadIndex> [value]: (0.3.15) its hunger (MedicalSystem +0x60 = Character +0x4B8, 0..3, 3 full; shares food below 2.25) and the food not digested yet (+0x64 = Character +0x4BC, "c4bc"); a value sets the hunger (host)
+        size_t idx = 0;
+        float value = -1;
+        in >> idx >> value;
+        auto squad = SortedSquad(w);
+        kenshi::Character* c = idx < squad.size() ? w.FindSquad(squad[idx]) : nullptr;
+        if (!c) return "err";
+        if (value >= 0 && (!s.isHost() || !kenshi::SetHunger(c, value))) return "err host only";
+        float hunger = 0, a = 0, b = 0;
+        kc::EntityVitals v;
+        if (kenshi::ReadVitals(c, v)) hunger = v.hunger;
+        kenshi::ReadRaw(c, 0x4B8, &a, sizeof(a));
+        kenshi::ReadRaw(c, 0x4BC, &b, sizeof(b));
+        char buf[96];
+        snprintf(buf, sizeof(buf), "ok hunger=%.1f c4b8=%.3f c4bc=%.3f", hunger, a, b);
+        return buf;
+    }
+    if (cmd == "bagitem") {   // bagitem <templateSid> <n> <squadIndex>: (0.3.15, host) n new items into the backpack that member wears (its first section)
+        std::string sid;
+        int32_t n = 1;
+        size_t idx = 0;
+        in >> sid >> n >> idx;
+        if (!s.isHost()) return "err host only";
+        auto squad = SortedSquad(w);
+        kenshi::Character* c = idx < squad.size() ? w.FindSquad(squad[idx]) : nullptr;
+        void* bag = c ? kenshi::WornBackpack(c) : nullptr;
+        if (!bag) return "err no backpack worn";
+        const auto secs = kenshi::SectionNames(bag);
+        if (secs.empty()) return "err the backpack has no section";
+        std::string why;
+        HostCallScope scope;
+        return kenshi::GiveNewItemInto(bag, sid, n, secs[0], &why) ? "ok " + sid + " x" + std::to_string(n) + " in " + secs[0] : "err " + why;
+    }
     // ---- lot E: buildings
     if (cmd == "buildtypes") {   // buildtypes <name part>: building templates ("sid=name" each, '_' for spaces)
         std::string part;

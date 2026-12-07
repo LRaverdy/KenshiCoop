@@ -4,6 +4,18 @@ Du plus récent au plus ancien. Chaque entrée correspond à un commit (son iden
 parenthèses). L'état détaillé de chaque fonctionnalité est dans
 [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md).
 
+## Non publié : v0.3.15 (branche `food-share`)
+
+Protocole inchangé (36). Seul l'hôte a besoin de cette version.
+
+- **Les persos d'un joueur ne mangeaient pas la nourriture du sac d'un autre joueur** (signalé le 23/11 et le
+  7/12). L'option du jeu « Partager la nourriture » ne regarde que les sacs à dos de l'escouade du perso
+  affamé, et chaque joueur a ses propres escouades. Chez l'hôte, cette recherche voit maintenant les persos de
+  toutes les escouades de joueurs (son escouade d'abord) ; le jeu garde ses règles : option cochée, sacs à dos
+  portés à 20 m au plus. Nouveau test en jeu `coop_test.py foodshare`, commandes de test `hunger` et
+  `bagitem`. **Testé en jeu le 7/12** : le perso du client, seul dans son escouade, mange le pain du sac d'un
+  perso de l'hôte (5 → 4, pareil chez le client) ; sans le correctif son escouade n'avait rien à lui offrir.
+
 ## v0.3.14 (23 novembre 2026)
 
 Protocole inchangé (36). Tests unitaires 55 585/55 585. Testé en jeu le 23/11 : `coop_test.py suspend` 7/7,

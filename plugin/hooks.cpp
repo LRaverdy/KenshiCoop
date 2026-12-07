@@ -10,6 +10,7 @@
 #include <atomic>
 #include <iterator>
 #include <cmath>
+#include <cstddef>
 #include <mutex>
 #include <unordered_map>
 #include <vector>
@@ -1484,6 +1485,60 @@ void* hk_factoryCreate(void* factory, void* data, const float* pos, uint64_t a4,
     return o_factoryCreate(factory, data, pos, a4, a5, a6, a7, owner, a9, a10, a11, a12);
 }
 
+// 0.3.15 (A_FAIRE 23/11 point 3): food in another player's backpack. With the game's "Share Food"
+// option a hungry player character eats from the backpacks of its squad's members within 200 units
+// (the loop at 0x5D2B19, in the food check 0x5D29C0). Each player has squads of their own, so food in a
+// friend's backpack was never eaten. On the host, at that loop only, the squad it reads is ours: the
+// character's own squad first, then every other player squad's members. The game keeps its own rules
+// (option on, range, backpacks only, which food).
+using PlatoonOfFn = void* (*)(void* chr);
+PlatoonOfFn o_platoonOf = nullptr;
+constexpr uintptr_t kFoodLoopFirst = 0x5D2B1E, kFoodLoopNext = 0x5D2B4F, kFoodLoopEnd = 0x5D2BD6;   // return addresses
+struct FoodSharers {   // what the loop reads of an ActivePlatoon: its member count (+0x58) and array (+0x60)
+    uint8_t pad[0x58]{};
+    uint32_t count = 0, capacity = 0;
+    void** data = nullptr;
+};
+static_assert(offsetof(FoodSharers, count) == 0x58 && offsetof(FoodSharers, data) == 0x60, "ActivePlatoon members lektor");
+thread_local FoodSharers t_foodSharers;
+thread_local std::vector<void*> t_foodSharerList;
+thread_local bool t_foodSharersOn = false;
+kc::LogLimiter g_foodLog{6, 60.0};
+std::mutex g_foodLogMutex;
+void* hk_platoonOf(void* chr) {
+    void* own = o_platoonOf(chr);
+    const uintptr_t at = reinterpret_cast<uintptr_t>(_ReturnAddress()) - kenshi::Base();
+    if (at != kFoodLoopFirst && at != kFoodLoopNext && at != kFoodLoopEnd) return own;
+    if (at == kFoodLoopFirst) {   // the loop starts: its list is made once, read by its next calls
+        t_foodSharersOn = false;
+        if (KenshiWorld::ClientActive() || !own || !KenshiWorld::View()->active) return own;
+        std::vector<void*> squads;
+        kenshi::PlayerSquads(squads);
+        std::vector<kenshi::Character*> members;
+        kenshi::SquadAllMembers(own, members);
+        t_foodSharerList.assign(members.begin(), members.end());
+        const size_t mine = t_foodSharerList.size();
+        for (void* sq : squads) {
+            if (sq == own) continue;
+            kenshi::SquadAllMembers(sq, members);
+            t_foodSharerList.insert(t_foodSharerList.end(), members.begin(), members.end());
+        }
+        if (t_foodSharerList.size() == mine) return own;
+        t_foodSharers.count = t_foodSharers.capacity = static_cast<uint32_t>(t_foodSharerList.size());
+        t_foodSharers.data = t_foodSharerList.data();
+        t_foodSharersOn = true;
+        std::lock_guard<std::mutex> lk(g_foodLogMutex);
+        uint32_t held = 0;
+        if (g_foodLog.Allow(NowSeconds(), &held)) {
+            std::string who;
+            kenshi::CharacterName(static_cast<kenshi::Character*>(chr), who);
+            Log("food: %s is hungry: looks in the backpacks of its squad (%zu) and of the other player squads (%zu) within reach%s", who.c_str(), mine,
+                t_foodSharerList.size() - mine, held ? (" [" + std::to_string(held) + " more such lines not written]").c_str() : "");
+        }
+    }
+    return t_foodSharersOn ? static_cast<void*>(&t_foodSharers) : own;
+}
+
 void hk_ragdollMode(void* chr, bool on, int part) {
     // A body that is dead or unconscious here (only ever because the host's is: deaths and knockouts
     // are replayed in a HostCallScope) may go back into ragdoll whenever the game asks: refusing it
@@ -2424,6 +2479,7 @@ bool InstallHooks(TickFn tick, std::string* err) {
         {kenshi::FnLabelSetTracking, reinterpret_cast<void*>(&hk_labelTrack), reinterpret_cast<void**>(&o_labelTrack)},
         {kenshi::FnLabelSetColor, reinterpret_cast<void*>(&hk_labelColor), reinterpret_cast<void**>(&o_labelColor)},
         {kenshi::FnRagdollMode, reinterpret_cast<void*>(&hk_ragdollMode), reinterpret_cast<void**>(&o_ragdollMode)},
+        {kenshi::FnCharacterPlatoon, reinterpret_cast<void*>(&hk_platoonOf), reinterpret_cast<void**>(&o_platoonOf)},   // 0.3.15
         {kenshi::FnCreateRandomCharacter, reinterpret_cast<void*>(&hk_createRandomCharacter), reinterpret_cast<void**>(&o_createChar)},
         {kenshi::FnFactoryCreate, reinterpret_cast<void*>(&hk_factoryCreate), reinterpret_cast<void**>(&o_factoryCreate)},   // 0.3.5
         {kenshi::FnRegionUpdateBT, reinterpret_cast<void*>(&hk_regionUpdateBT), reinterpret_cast<void**>(&o_regionUpdateBT)},

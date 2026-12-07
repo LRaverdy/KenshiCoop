@@ -342,6 +342,8 @@ enum Fn : int {
     FnUpgradeThunkB,            // the same <delegate thunk> for vtable slot 0x260 (0x313D90, a Building's second upgrade function 0x2A4DB0)
     // ---- 0.3.14: a site's PAUSE CONSTRUCTION button
     FnTogglePauseConstruction,  // void Building::<togglePauseConstruction>(Widget*)   (our name, 0x546F40, vt 0x2A8 of every building class: a click sound, then ConstructionState +1 = !paused)
+    // ---- 0.3.15: food shared between the players' squads
+    FnCharacterPlatoon,         // ActivePlatoon* Character::<its squad>()   (our name, 0x791B10: +0x658, else from its faction; the food sharing loop 0x5D2B19-0x5D2BD9 reads its members +0x58/+0x60)
     FnCount
 };
 extern const FunctionSig kFunctions[FnCount];
@@ -808,6 +810,7 @@ bool ReadJobsPanel(JobsPanelView& out);
 // The game's own rebuild (0x6E2050 on the GUI, as after a Shift + right click): the job list and the
 // bar's toggle buttons of the character shown. False without a squad bar. Game thread only.
 bool RefreshJobsPanel();
+bool SetHunger(Character* c, float value);   // tests (0.3.15): MedicalSystem +0x60
 bool IsDead(Character* c);
 bool IsUnconscious(Character* c);
 void SetUnconscious(Character* c, bool on);   // the medical state only (no fall, no timer)

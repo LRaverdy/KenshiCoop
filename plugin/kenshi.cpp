@@ -296,6 +296,8 @@ const FunctionSig kFunctions[FnCount] = {
     {"<delegate thunk, vtable slot 0x260>", 0x313D90, {0x48, 0x8B, 0x01, 0xFF, 0xA0, 0x60, 0x02, 0x00, 0x00, 0xCC, 0xCC, 0xCC}},
     // ---- 0.3.14: a site's PAUSE CONSTRUCTION button
     {"Building::<togglePauseConstruction>", 0x546F40, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x40, 0x33, 0xC0}},
+    // ---- 0.3.15: food shared between the players' squads
+    {"Character::<its squad>", 0x791B10, {0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x81, 0x58, 0x06, 0x00, 0x00, 0x48}},
 };
 
 namespace {
@@ -2248,6 +2250,11 @@ bool WriteVitals(Character* c, const kc::EntityVitals& v) {
         Wr(part, off::HP_bandage, v.parts[i].bandage);
     }
     return true;
+}
+
+bool SetHunger(Character* c, float value) {
+    void* m = Medical(c);
+    return m && std::isfinite(value) && Wr(m, off::MS_hunger, value);
 }
 
 bool IsDead(Character* c) {

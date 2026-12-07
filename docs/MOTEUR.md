@@ -694,7 +694,8 @@ Emplacements de vtable :
 ### MedicalSystem (Character + 0x458)
 | Offset | Champ |
 |---|---|
-| +0x60 | faim |
+| +0x60 | faim (0 à 3 ; 3 = rassasié, valeur bornée à 3 par le jeu ; un perso cherche à manger sous 2,1, dans les sacs de son escouade sous 2,25) |
+| +0x64 | nourriture mangée, pas encore digérée (la faim remonte peu à peu ; rien n'est cherché tant qu'elle est > 0) |
 | +0x70 | sang |
 | +0xA0 | minuteur de K.-O. |
 | +0xE0 | `me` (`Character*`) |
@@ -2530,4 +2531,22 @@ Lu au désassembleur sur `kenshi_x64.exe` 1.0.68 (A_FAIRE 16/10 points 7, 8, 10,
   30/10, des PNJ et des persos de l'escouade). L'interface affiche 0. Le mod les lit et les écrit dans
   -100..1000 (`StatValueOk`) ; sur le réseau elles partent comme 0 (`ProgressWireStat`), car un client
   jusqu'à la 0.3.8 jette tout un message de compétences au moindre niveau hors 0..1000.
+
+## Nourriture partagée dans l'escouade (0.3.15)
+
+- Option du jeu « Partager la nourriture » (« Share Food » : « Characters in a squad will automatically share any
+  of their food that is in a backpack (if in range) ») : octet `+0x115` de l'objet d'options pointé par
+  `0x2134690` (la case de l'interface est faite en `0x49583D`).
+- `0x5D29C0` (thunk `0x338BB`) : la recherche de nourriture d'un perso. Inventaire du perso d'abord
+  (`0x748D70`, types 0xF puis 3), puis son sac à dos (`0x5CB320` le sac, vt 0x160 son inventaire, `0x5C78E0`
+  y cherche la nourriture). Ensuite, si le perso est d'une faction de joueur (`0x856BC0` : faction +0x250),
+  s'il n'a rien en train de digérer (`Character +0x4BC` = `MedicalSystem +0x64` <= 0) et si sa faim
+  (`Character +0x4B8` = `MedicalSystem +0x60`) est sous 2,25 (son propre inventaire : sous 2,1, `0x5C7F70`), et
+  si l'option est cochée : boucle `0x5D2B19`-`0x5D2BD9` sur les membres de son
+  escouade (`0x791B10`, `Character::<its squad>`, lu à +0x58 nombre / +0x60 tableau), sacs à dos portés à
+  200 unités au plus (`Ogre::Vector3::squaredDistance` <= 40000). L'objet trouvé et son inventaire vont à
+  `0x5D0780` (manger ; objet nul : rien).
+- Le mod (hôte, 0.3.15) : à cette boucle seulement (retours `0x5D2B1E`, `0x5D2B4F`, `0x5D2BD6` de `0x791B10`),
+  l'escouade lue est une liste à lui : l'escouade du perso, puis les membres de toutes les autres escouades
+  de joueurs (`hk_platoonOf`).
 
