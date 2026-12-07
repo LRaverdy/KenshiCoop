@@ -251,6 +251,7 @@ et le clic du mode construction ; prologues relevés dans `kenshi_x64.exe` et v�
 | énergie | `FnUpdatePowerGrid` | `Town::updatePowerGrid()` | `0x92CD60` | oui | vt 0x2B8 de `Town` : remet à zéro puis répartit l'énergie des générateurs et batteries de la ville (totaux à `Town+0x470`…`+0x490`) |
 | énergie | `FnTogglePowerButton` | `UseableStuff::togglePowerButton(DataPanelLine*)` | `0x297A60` | oui | bouton marche / arrêt du panneau : `switchPowerOn(!powerOn)` (vt 0x318, `0x2973F0`) ; la ligne n'est pas lue |
 | chantier | `FnTogglePauseConstruction` | `Building::<togglePauseConstruction>(Widget*)` (nom du mod) | `0x546F40` | oui | bouton « PAUSE CONSTRUCTION » (vt 0x2A8 de toutes les classes de bâtiments) : son, puis `ConstructionState+1 = !…` ; client : demandé à l'hôte |
+| corps K.-O. | `FnMoveCreatePhysics` | `CharMovement::<create its Havok character>()` (nom du mod) | `0x661F90` | — | sort tout de suite si l'octet +0x330 est mis ; crée le personnage Havok (+0x320) seulement s'il est nul, à la position du perso ; la relevée du jeu l'appelle (`0x33CB6A`) ; `kenshi::StandUp` aussi quand +0x320 est nul (0.3.15) |
 | énergie | `FnToggleBattButton` | `UseableStuff::toggleBattButton(DataPanelLine*)` | `0x297AE0` | oui | inverse `+0x3B4` (reçoit l'énergie des batteries) |
 | recherche | `FnRefreshResearchList` | `ManagementScreen::refreshResearchList()` | `0x49A4C0` | — | redessine la fenêtre Recherche après un changement imposé |
 
@@ -1446,6 +1447,24 @@ Trouvé par désassemblage le 10/10 (rien de vérifié en jeu).
   (`suite` 13/10 16:19 : nœud « 1066 units away again » 0,3 s après, recouché à 1147 de l'hôte).
   Depuis 0.3.4, `kenshi::PlaceBodyNode` déplace le nœud et son ancre.
 - Reconstruire un ragdoll le lance en l'air.
+- `Character::ragdollMode(on, part)` : `part` est un **masque** (1 le corps entier, 0x800 le corps entier
+  porté sur une épaule, 2 / 4 / 0x10 / 0x20 des membres). L'appel ne fait rien si le masque des parties en
+  ragdoll (`AnimationClass`+0x2F8, lu par `0x7D1390` : `(masque & part) == part`) le dit déjà ; sinon il
+  range `{on, part}` dans la file +0x3E0, et une demande contraire de la même partie encore en file est
+  annulée au lieu d'en ranger une nouvelle. La mise à jour de `MedicalSystem` (vers `0x649700`) ne coupe
+  que les membres, jamais le corps entier ; tant que le perso est porté (+0x3D4) elle redemande
+  `ragdollMode(true, 0x800)`. `0x5CE9C0` (mise à jour du perso, `0x5CF19C`) pose et lâche un corps porté
+  (`ragdollMode(false, 0x800)`) ; la relevée du jeu (tâche de l'IA `0x33CA10`, puis `0x5C69F0`) coupe
+  `ragdollMode(false, 1)` et joue l'action « standing up ».
+- **Corps resté au sol, nom qui avance (0.3.15)** : le traitement des demandes de ragdoll (`0x5D0DB0`)
+  détruit, à la mise en ragdoll du corps entier, le personnage Havok du `CharMovement` (`0x65FE40` : +0x320,
+  +0x3B0 et +0x328 remis à zéro) ; la coupure du ragdoll ne le recrée pas. Le jeu le recrée lui-même juste
+  après sa relevée (`0x33CB6A`, juste après le `ragdollMode(false, 1)` de `0x5C69F0`), et en posant un corps
+  porté (`0x5CED7D`). Tant que +0x320 est nul, `CharMovement::update` (`0x65FFA0`) est sauté en entier
+  (`0x65FFEC`) : c'est lui qui remet le nœud du corps sur le perso (`0x5B18F0`). Un perso relevé par le mod
+  (`kenshi::StandUp` : plus inconscient, ragdoll coupé, posture normale) gardait donc son corps où il était
+  tombé pendant que sa position (et son nom) suivait la synchro : 88 à 131 unités d'écart après une marche
+  (`kobody`, `orders` : `hk=0`). Depuis 0.3.15, `StandUp` appelle `0x661F90` quand +0x320 est nul.
 - Un corps qui s'effondre ne reste pas où étaient ses pieds : sa position (le bassin) finit à une
   distance à peu près fixe, d'un essai à l'autre, de l'endroit où il était debout (7 à 12 unités
   pour un humain, 47 à 79 pour une chauve-souris terrestre ou une araignée ; stress4).

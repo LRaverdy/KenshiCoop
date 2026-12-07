@@ -4,6 +4,28 @@ Du plus récent au plus ancien. Chaque entrée correspond à un commit (son iden
 parenthèses). L'état détaillé de chaque fonctionnalité est dans
 [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md).
 
+## Non publié : lot « corps K.-O. » (7 décembre 2026, à fondre dans la 0.3.15)
+
+Protocole inchangé (36). Correctif dans le mod de chaque joueur (le client surtout). Testé en jeu le 7/12
+(`coop_test.py kobody`, 27/30) : réveil immédiat, fin du K.-O. à x1 et à x3, le corps est à 0,3 unité de son nom
+après la marche (`hk=1`) et au même endroit que chez l'hôte (0,00 à 2,76) ; sans le correctif, 88 à 131 unités
+(`hk=0`). Les 3 échecs : à x2 le perso de l'hôte était encore K.-O. après les 90 s d'attente du banc (portées à
+240 s) ; **x2 pas encore rejoué avec le correctif**. Tests unitaires non relancés (pas de code commun touché).
+
+- **Après un K.-O., le client voyait le nom de son perso repartir mais le corps rester par terre** (signalé le
+  07/12 : « à chaque fois que le client voyait ses personnages mourir »). Mesuré (`coop_test.py kobody`, avant
+  le correctif 23/29) : chez le client, drapeaux, ragdoll et animations étaient justes, mais après une marche le
+  nœud de scène du corps restait 88 à 131 unités derrière la position du perso (réveil immédiat, fin du K.-O. à
+  x1, x2, x3). Cause : en tombant, le perso perd le personnage physique Havok de son `CharMovement` (+0x320,
+  détruit par la mise en ragdoll) ; seule la relevée du jeu lui-même le recrée. Le client, lui, relève sa copie
+  par `kenshi::StandUp` (plus inconscient, ragdoll coupé), qui ne le recréait pas : sans lui la mise à jour de
+  `CharMovement` est sautée, le perso (et son nom) avance sous l'effet de la synchro, le corps reste où il est
+  tombé. `kenshi::StandUp` recrée maintenant ce personnage Havok quand il manque, comme le fait le jeu juste
+  après sa propre relevée (`CharMovement::<create its Havok character>`, `0x661F90`). Vaut pour tout ce qui
+  passe par `StandUp` : la posture du client, `wakesquad`, les soins admin.
+- Commande de test `orders` : ` mask= node= hk= action= anims=` (parties en ragdoll, écart entre le corps et le
+  perso, personnage Havok présent, action demandée, animations). Nouvelle expérience `kobody`.
+
 ## v0.3.14 (23 novembre 2026)
 
 Protocole inchangé (36). Tests unitaires 55 585/55 585. Testé en jeu le 23/11 : `coop_test.py suspend` 7/7,

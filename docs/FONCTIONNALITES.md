@@ -244,6 +244,9 @@ Résultats de la suite automatique (`python tools/coop_test.py suite`, détail d
   aussi. Avant, plopette restait au sol chez tous les clients pendant que l'hôte le faisait marcher
   (16/10). Une copie qui reste à terre alors que l'hôte a la sienne debout est écrite au journal avec
   la raison.
+- **Le corps suit son nom après un K.-O. (0.3.15, `kobody`)** : chez un client, une copie relevée par le mod
+  n'avait plus de personnage physique Havok (la chute le détruit, seule la relevée du jeu le recrée) : le perso
+  (et son nom) avançait, son corps restait où il gisait. `kenshi::StandUp` le recrée maintenant.
 - **Cadavres (0.3.1)** : un corps mort chez l'hôte reste mort et couché chez les clients, pour
   toujours : jamais relevé, jamais ranimé par la synchro de santé ; sa doublure recréée (zone
   déchargée puis rechargée) revient morte et couchée ; posé par son porteur, il tombe directement.
