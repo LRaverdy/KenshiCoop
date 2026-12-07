@@ -178,6 +178,36 @@ std::string LocalTaskRefused(kc::Session& s, KenshiWorld& w, kenshi::Character* 
     return "err refused: " + why;
 }
 
+// What the body itself shows (orders): mask=<AnimationClass ragdoll parts> node=<units between the body's scene
+// node and the character's position> hk=<CharMovement has its Havok character> anims=<playing, weight >= 0.3>.
+// A body left lying while the character stands reads ragdoll=0 with node far (and hk=0: 0.3.15).
+std::string BodyFacts(kenshi::Character* c) {
+    uint32_t mask = 0;
+    const bool m = kenshi::AnimRagdollMask(c, mask);
+    kc::Vec3 node, pos;
+    float off = -1.0f;
+    if (kenshi::BodyNodePosition(c, node) && kenshi::GetPosition(c, pos))
+        off = std::sqrt((node.x - pos.x) * (node.x - pos.x) + (node.y - pos.y) * (node.y - pos.y) + (node.z - pos.z) * (node.z - pos.z));
+    std::vector<kenshi::PlayingAnim> playing;
+    kenshi::ReadPlayingAnims(c, playing);
+    std::string names;
+    for (const auto& a : playing)
+        if (!a.fadingOut && a.weight >= 0.3f) {
+            std::string n = a.anim;
+            std::replace(n.begin(), n.end(), ' ', '_');
+            names += (names.empty() ? "" : ",") + n;
+        }
+    kenshi::AnimModes am;
+    const bool modes = kenshi::ReadAnimModes(c, am);
+    // CharMovement +0x320: its Havok character (its update, which moves the body node, is skipped while null)
+    void* mv = kenshi::MovementOf(c);
+    void* hk = nullptr;
+    if (mv) kenshi::ReadRaw(mv, kenshi::off::CM_havok, &hk, sizeof(hk));
+    char buf[96];
+    snprintf(buf, sizeof(buf), " mask=%d node=%.1f hk=%d", m ? int(mask) : -1, off, mv ? (hk ? 1 : 0) : -1);
+    return buf + std::string(" action=") + (modes && !am.action.empty() ? am.action : "-") + " anims=" + (names.empty() ? "-" : names);
+}
+
 std::string Execute(kc::Session& s, KenshiWorld& w, bool live, std::istringstream& in, const std::string& cmd) {
     std::string err;
     if (cmd == "echo") return "ok";
@@ -2479,7 +2509,7 @@ std::string Execute(kc::Session& s, KenshiWorld& w, bool live, std::istringstrea
         kenshi::ReadInSomething(c, inside);
         return "ok orders=" + std::to_string(kenshi::LocalOrderCount(c)) + " tasks=" + std::to_string(kenshi::LocalTaskCount(c)) + " in=" +
                std::to_string(inside) + " unconscious=" + std::to_string(kenshi::IsUnconscious(c) ? 1 : 0) + " ragdoll=" +
-               std::to_string(kenshi::IsRagdoll(c) ? 1 : 0) + " dead=" + std::to_string(kenshi::IsDead(c) ? 1 : 0);
+               std::to_string(kenshi::IsRagdoll(c) ? 1 : 0) + " dead=" + std::to_string(kenshi::IsDead(c) ? 1 : 0) + BodyFacts(c);
     }
     if (cmd == "sleepers") {   // sleepers: characters in a bed here (inSomething 1), of all the active ones
         std::vector<kenshi::Character*> all;

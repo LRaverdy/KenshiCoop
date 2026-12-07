@@ -298,6 +298,8 @@ const FunctionSig kFunctions[FnCount] = {
     {"Building::<togglePauseConstruction>", 0x546F40, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x40, 0x33, 0xC0}},
     // ---- 0.3.15: food shared between the players' squads
     {"Character::<its squad>", 0x791B10, {0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x81, 0x58, 0x06, 0x00, 0x00, 0x48}},
+    // ---- 0.3.15: a client's knocked-out character gets up
+    {"CharMovement::<create its Havok character>", 0x661F90, {0x48, 0x8B, 0xC4, 0x55, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x48}},
 };
 
 namespace {
@@ -4546,6 +4548,13 @@ bool StandUp(Character* c) {
     Wr(m, off::MS_koTimer, zero);
     bool ok = SetRagdoll(c, false);
     if (void* fn = VSlot(c, slot::CH_setProneState)) ok = CallInt(fn, c, kProneNormal) && ok;
+    // 0.3.15: lying down took CharMovement's Havok character away (0x5D0DB0 -> 0x65FE40) and only the
+    // game's own get-up makes it again (0x33CB6A, right after its ragdollMode(false)). Without it
+    // CharMovement's update (0x65FFA0) is skipped: the character and its name walked on, the body
+    // stayed where it lay (kobody 07/12). Only when it is missing: the rest of the create's setup is not redone.
+    void* mv = Movement(c);
+    void* hk = nullptr;
+    if (mv && Rd(mv, off::CM_havok, hk) && !hk) ok = CallVoid(FnAddr(FnMoveCreatePhysics), mv) && ok;
     return ok;
 }
 
@@ -4731,6 +4740,14 @@ bool SehAnimSetPos(void* fn, void* anim, const float* p, const float* dir) {
     __try { reinterpret_cast<AnimSetPosFn>(fn)(anim, p, dir); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 } // namespace
+
+// AnimationClass +0x2F8: the body parts in ragdoll, a mask (1 the whole body, 0x800 the whole body
+// carried on a shoulder, 2/4/0x10/0x20 limbs). Character::ragdollMode(on, part) is a no-op when that
+// mask already says so (its query 0x7D1390: (mask & part) == part).
+bool AnimRagdollMask(const Character* c, uint32_t& out) {
+    void* ac = AnimationOf(c);
+    return ac && Rd(ac, 0x2F8, out);
+}
 
 bool BodyNodePosition(Character* c, kc::Vec3& out) {
     static void* fn = OgreNodeExport("?getPosition@Node@Ogre@@QEBA?AVVector3@2@XZ");

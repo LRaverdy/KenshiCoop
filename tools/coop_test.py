@@ -5661,6 +5661,92 @@ def exp_kowake(host, cli):
     summary()
 
 
+def exp_kobody(host, cli):
+    """0.3.15 (07/12): the client's character knocked out, then up on the host. On the client its body
+    stands with its name (the name tag moved while the body lay: "le nom bouge, le corps reste par terre").
+    Each wake (wakesquad, the knock-out's own end at x1, x2, x3): the client's flags say up, its body node
+    is on the character (orders node=), no lying animation, and after a walk the body is where the host's is.
+    Client window shots in test_out (kobody_*.png)."""
+    time.sleep(6)
+    cmd(cli, "editdone")
+    time.sleep(2)
+    own = own_index(host)
+    key = sorted(dump(host, "kobody_keys")["squad"])[own]
+    log("client's character", own, key)
+    cmd(cli, f"camto {own}")
+    os.makedirs(OUT_DIR, exist_ok=True)
+
+    def body(pid):
+        return kv_of(pid, f"orders {key}")
+
+    def ko_and_wake(label, speed=1, natural=False):
+        log(f"host: knock out ({label})", cmd(host, f"kosquad {own}"))
+        down = False
+        for _ in range(10):
+            time.sleep(1)
+            down, kv = _lying(cli, key)
+            if down:
+                break
+        check(f"KO ({label}) : a terre chez le client", down, kv)
+        time.sleep(2)
+        cmd(cli, f"camto {own}")
+        grab_window(cli, os.path.join(OUT_DIR, f"kobody_{label}_1down.png"))
+        if speed != 1:
+            cmd(host, f"speed {speed}")
+        if natural:
+            for _ in range(240):   # each knock-out of the run lasts longer (fin_x2 07/12: still out after 90 s)
+                time.sleep(1)
+                if not _lying(host, key)[0]:
+                    break
+        else:
+            log("host: wake", cmd(host, f"wakesquad {own}"))
+        t0 = time.time()
+        samples = []
+        for _ in range(12):
+            time.sleep(1)
+            kv = body(cli)
+            samples.append(kv)
+            log(f"  +{time.time() - t0:.0f}s client: ragdoll {kv.get('ragdoll')} unc {kv.get('unconscious')} mask {kv.get('mask')} node {kv.get('node')}"
+                f" hk {kv.get('hk')} anims {kv.get('anims')} | host: {body(host).get('anims')}")
+        cmd(cli, f"camto {own}")
+        grab_window(cli, os.path.join(OUT_DIR, f"kobody_{label}_2up.png"))
+        hdown, hkv = _lying(host, key)
+        check(f"KO ({label}) : debout chez l'hote", not hdown, hkv)
+        last = samples[-1]
+        check(f"KO ({label}) : releve chez le client (drapeaux)", last.get("ragdoll") == 0 and last.get("unconscious") == 0, last)
+        check(f"KO ({label}) : plus aucune partie en ragdoll chez le client", last.get("mask") == 0, last)
+        nd = last.get("node", -1)
+        check(f"KO ({label}) : le corps est sur le perso chez le client (noeud a < 3 u)", isinstance(nd, (int, float)) and 0 <= nd < 3.0, last)
+        check(f"KO ({label}) : le perso du client a son personnage Havok (hk=1)", last.get("hk") == 1, last)
+        log("client: walk", cmd(cli, f"moverel {own} 120 0"))
+        time.sleep(6)
+        kv = body(cli)
+        nd = kv.get("node", -1)
+        log(f"  after the walk, host: {body(host)}")
+        check(f"KO ({label}) : apres la marche, le corps suit le nom chez le client", isinstance(nd, (int, float)) and 0 <= nd < 3.0, kv)
+        e = dist(vec(cmd(host, f"where {own}")[1]), vec(cmd(cli, f"where {own}")[1]))
+        check(f"KO ({label}) : il marche au meme endroit chez le client", e < 5.0, f"{e:.2f}")
+        cmd(cli, f"camto {own}")
+        grab_window(cli, os.path.join(OUT_DIR, f"kobody_{label}_3walk.png"))
+        if speed != 1:
+            cmd(host, "speed 1")
+
+    # witness: a walk before any knock-out, the body follows on both
+    log("client: walk (witness, no knock-out yet)", cmd(cli, f"moverel {own} 60 0"))
+    time.sleep(6)
+    log("  witness, client:", body(cli))
+    log("  witness, host:", body(host))
+    check("temoin (sans K.-O.) : le corps suit le nom chez le client", 0 <= body(cli).get("node", -1) < 3.0, body(cli))
+    ko_and_wake("reveil")
+    ko_and_wake("fin_x1", 1, natural=True)
+    ko_and_wake("fin_x2", 2, natural=True)
+    ko_and_wake("fin_x3", 3, natural=True)
+    time.sleep(3)
+    pc = kv_of(cli, "posturecheck")
+    check("posture : rien que l'hote a debout n'est a terre chez le client", pc.get("n") == 0, pc)
+    summary()
+
+
 def _wait_training(host, key, mark, secs=30):
     """True once the host's character trains: an AI order or task, or (the usual case: a worker's AI
     keeps no order while at the machine) the host's 'machine: Mannequin ... workers 0 -> 1' line."""
@@ -11409,7 +11495,8 @@ def main():
         e2.add_argument("--save", default="kctest_town" if name in ("beds", "groundpick", "floorview", "bedfree") else "kctest_base")
         e2.add_argument("--keep", action="store_true")
     # 0.3.5 night-posture (A_FAIRE 16/10 points 7, 8, 10, 12)
-    for name_, hlp_, save_ in (("kowake", "10: the client's character (free, escaped slave) and an NPC knocked out, then awake: up on the client", "kctest_base"),
+    for name_, hlp_, save_ in (("kobody", "0.3.15: the client's character knocked out then up (wake, end at x1/x2/x3): its body stands with its name", "kctest_base"),
+                               ("kowake", "10: the client's character (free, escaped slave) and an NPC knocked out, then awake: up on the client", "kctest_base"),
                                ("trainresync", "7: the client trains on a dummy, the host resyncs it: no training order nor progress bar left", "kctest_base"),
                                ("foodshare", "0.3.15: the client's hungry character eats from the backpack of a host character next to it", "kctest_base")):
         sp_ = sub.add_parser(name_, help=hlp_)
@@ -11738,6 +11825,8 @@ def main():
             exp_bedfree(host, cli)
         elif a.what == "animclock":
             exp_animclock(host, cli)
+        elif a.what == "kobody":   # 0.3.15
+            exp_kobody(host, cli)
         elif a.what == "kowake":   # 0.3.5 night-posture
             exp_kowake(host, cli)
         elif a.what == "trainresync":   # 0.3.5 night-posture

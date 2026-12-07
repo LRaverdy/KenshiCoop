@@ -1089,6 +1089,10 @@ Trouvé en route : un **plantage de l'hôte** (`kenshi_x64+0x6d1c7`) causé par 
     coupée après 2 s ; une copie debout chez l'hôte encore à terre après 3 relevages est journalisée
     (« still down here … after N stand-ups », avec ragdoll, inconscient, lit) ; commande `posturecheck`
     et points dans `bedfree` et `carry`. Cause exacte non prouvée sans le journal du client.
+    **Cause trouvée le 07/12 (0.3.15, `kobody`)** : la mise en ragdoll détruit le personnage Havok du
+    `CharMovement` de la copie ; la relevée du client (`kenshi::StandUp`) ne le recréait pas, alors le jeu
+    ne remettait plus le nœud du corps sur le perso (88 à 131 unités d'écart après une marche). Corrigé et
+    vérifié en jeu le 07/12 (réveil, fin du K.-O. à x1 et x3 ; x2 à rejouer) : voir CHANGELOG.
 13. **nass4 voit des bandits près de lui qui sont en fait très loin chez l'hôte (vers 00:00, resync
     00:08:24).** Cause probable : le lot 3b de la 0.3.3 (`Session::UpdateFarCharacters`) rend au jeu du
     client les copies que l'hôte ne lui envoie plus (« dormant », 25 à 42 chez nass4 dans ses « sync

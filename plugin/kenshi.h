@@ -344,6 +344,8 @@ enum Fn : int {
     FnTogglePauseConstruction,  // void Building::<togglePauseConstruction>(Widget*)   (our name, 0x546F40, vt 0x2A8 of every building class: a click sound, then ConstructionState +1 = !paused)
     // ---- 0.3.15: food shared between the players' squads
     FnCharacterPlatoon,         // ActivePlatoon* Character::<its squad>()   (our name, 0x791B10: +0x658, else from its faction; the food sharing loop 0x5D2B19-0x5D2BD9 reads its members +0x58/+0x60)
+    // ---- 0.3.15: a knocked-out character the mod stands up gets its body back (it stayed where it lay)
+    FnMoveCreatePhysics,        // void CharMovement::<create its Havok character>()   (our name, 0x661F90: out at once when +0x330; makes +0x320 only when null; the game's get-up calls it at 0x33CB6A)
     FnCount
 };
 extern const FunctionSig kFunctions[FnCount];
@@ -918,6 +920,7 @@ void* AnimationOf(const Character* c);
 // The body's scene node (AnimationClass +0xB0): a ragdoll starts where it is, and a CharMovement
 // teleport does not move it (Character::setPosition does). Game thread only (Ogre scene graph).
 bool BodyNodePosition(Character* c, kc::Vec3& out);
+bool AnimRagdollMask(const Character* c, uint32_t& out);   // AnimationClass +0x2F8, parts in ragdoll
 bool PlaceBodyNode(Character* c, const kc::Vec3& pos);
 std::string TechniqueName(const void* technique);       // CombatTechniqueData: its animation
 std::string AnimDataName(const void* animData);         // AnimationData: its data name
