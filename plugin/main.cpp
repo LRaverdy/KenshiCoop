@@ -33,7 +33,7 @@ namespace kcp {
 
 namespace {
 
-constexpr const char* kVersion = "0.3.15";
+constexpr const char* kVersion = "0.3.16";
 
 Config g_cfg;
 std::wstring g_iniPath;
