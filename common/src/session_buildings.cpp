@@ -189,12 +189,20 @@ void Session::HostBuildings(double now) {
         std::string refused;
         const char* what = a.kind == BuildActionKind::Buy ? "buys" : a.kind == BuildActionKind::Upgrade ? "upgrades" :
                            a.kind == BuildActionKind::Pause ? (a.arg ? "pauses the construction of" : "resumes the construction of") : "dismantles";
+        const std::string who = pid == hostId_ ? std::string("the host") : "[" + nameOf(pid) + "]";
+        // 0.3.15 (23/11, plopette's research bench at 22:29): a finished building nobody follows (it was in the
+        // save before the session) is destroyed at once by the window's dismantle, and only followed buildings
+        // are announced as removed: every client kept it. Followed first.
+        if (a.kind == BuildActionKind::Dismantle) {
+            Handle h;
+            if (world_.FindBuilding(a.sid, a.pos, h)) TrackBuilding(h, a.sid, a.pos, false);
+        }
         if (!world_.ExecuteBuildAction(a, refused)) {
-            log_("[" + nameOf(pid) + "] " + what + " " + world_.TemplateName(a.sid) + ": refused (" + (refused.empty() ? "not found" : refused) + ")");
+            log_(who + " " + what + " " + world_.TemplateName(a.sid) + ": refused (" + (refused.empty() ? "not found" : refused) + ")");
             tell(pid, refused.empty() ? "Ce bâtiment est introuvable chez l'hôte." : refused);
             continue;
         }
-        log_("[" + nameOf(pid) + "] " + what + " " + world_.TemplateName(a.sid));
+        log_(who + " " + what + " " + world_.TemplateName(a.sid));
         if (a.kind == BuildActionKind::Pause) nextBuildStates_ = 0;   // its new state goes out now, not within the second
         if (a.kind == BuildActionKind::Buy || a.kind == BuildActionKind::Upgrade) {   // replayed by every client on its copy
             Writer w;
@@ -206,6 +214,10 @@ void Session::HostBuildings(double now) {
     // The host player's own purchases: replayed by every client too.
     world_.TakeLocalBuildActions(scratchBuildActions_);
     for (const auto& a : scratchBuildActions_) {
+        if (a.kind == BuildActionKind::Dismantle) {   // 0.3.15: the host's own dismantle, run next tick like a client's
+            if (pendingBuildActions_.size() < kMaxPendingPlaces) pendingBuildActions_.emplace_back(hostId_, a);
+            continue;
+        }
         if (a.kind != BuildActionKind::Buy && a.kind != BuildActionKind::Upgrade) continue;
         log_(std::string(a.kind == BuildActionKind::Buy ? "the host buys " : "the host upgrades ") + world_.TemplateName(a.sid));
         Writer w;

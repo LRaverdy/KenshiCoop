@@ -2,6 +2,32 @@
 
 Remontés par les parties entre amis. Chaque entrée garde la date et ce qu'on a vu.
 
+## 23 novembre 2026, soir : partie en v0.3.14 avec plopette et rob1 (journal de l'hôte `KenshiCoop.log`, 21:39-)
+
+Hôte en 0.3.14 (publiée le soir même). Journal de rob1 : `KenshiCoop-clientsob1-2026-11-23_21-42-48.log`.
+
+1. **Un meuble démonté reste visible chez les clients** (22:37). Cause trouvée : le démontage par la fenêtre du
+   bâtiment le détruit tout de suite chez l'hôte, qui n'annonçait que la disparition des bâtiments suivis (posés
+   pendant la session, chantiers). 22:29:24 « [plopette] dismantles Petit Établi Rech. » sans « building
+   removed » ; rob1 redemande ensuite quatre fois, « refused (not found) ». Les six lits de rob1 (netId 963-968,
+   suivis) ont disparu partout. **Corrigé dans le code (0.3.15, voir CHANGELOG), compilé, pas testé** : à tester
+   en jeu (client et hôte démontent un bâtiment fini de la sauvegarde, par la fenêtre) avant de publier.
+2. **Logan (perso de l'hôte) avec la tâche Ingénieur ne va pas chercher les matériaux dans « Stock
+   Construction »** (22:20). Pas de cause. Vu au journal : tâche 125 ajoutée à 22:17:14 et retirée à 22:17:15,
+   une tâche de nouveau à 22:18:32 (laquelle ?) ; aucun refus du mod ; les autres chantiers du soir finis
+   normalement (Coffre Métal de l'hôte en 21 s). Seul chantier resté ouvert : l'Atelier Rech. III amélioré par
+   plopette à 22:12:15 (UPGRADE par un client, jamais vu en vraie partie). À reproduire sur `kctest_live`, hôte
+   seul puis avec un client.
+3. **Corrigé et testé en jeu le 7/12 (branche `food-share`, commit a088b1f, pas encore fusionné)** : l'option du jeu
+   « Partager la nourriture » ne regarde que les sacs à dos de l'escouade du perso affamé ; l'hôte y ajoute
+   maintenant les persos des autres escouades de joueurs (`coop_test.py foodshare`). Les stockages de nourriture
+   ne sont pas concernés (non vérifié). Signalement d'origine :
+   **Les persos affamés ne vont pas se servir seuls dans les sacs des escouades des autres joueurs ni dans les
+   stockages de nourriture** (22:50). Rien dans le mod ne touche à la faim : l'IA de l'hôte tourne pour tous les
+   persos. À vérifier d'abord ce que fait le jeu seul (un perso mange-t-il dans le sac d'une autre escouade du
+   joueur ?), puis à reproduire sur `kctest_live`. Points 2 et 3 ont un point commun : un perso qui devrait
+   aller de lui-même à un stockage.
+
 ## 6 novembre 2026, soir : partie en v0.3.9 avec rob1, plopette et nass4 (journal de l'hôte `KenshiCoop.log`, 21:05-)
 
 Correctifs des points 1, 2 et 3 publiés en **v0.3.10** le soir même (à la demande de l'utilisateur, pour un

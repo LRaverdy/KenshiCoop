@@ -823,14 +823,17 @@ bool KenshiWorld::RemoveBuilding(const kc::Handle& h) {
 
 // ---------------------------------------------------------------- buying, dismantling
 
-void KenshiWorld::NoteLocalBuildAction(void* building, kc::BuildActionKind kind, int answer) {
+bool KenshiWorld::NoteLocalBuildAction(void* building, kc::BuildActionKind kind, int answer) {
     kc::BuildAction a;
     a.kind = kind;
     a.arg = answer;
-    if (!KindAndPlace(building, a.sid, a.pos)) return;
-    Log("%s of %s confirmed here: asked of the host", kind == kc::BuildActionKind::Buy ? "purchase" : "dismantling", a.sid.c_str());
+    if (!KindAndPlace(building, a.sid, a.pos)) return false;
     std::lock_guard<std::mutex> lk(buildMutex_);
-    if (localBuildActions_.size() < 32) localBuildActions_.push_back(std::move(a));
+    if (localBuildActions_.size() >= 32) return false;
+    Log("%s of %s confirmed here: %s", kind == kc::BuildActionKind::Buy ? "purchase" : "dismantling", a.sid.c_str(),
+        client_ ? "asked of the host" : "run by the session");
+    localBuildActions_.push_back(std::move(a));
+    return true;
 }
 
 // 0.3.7: the UPGRADE button of a building's info panel calls a virtual function of the Building through a

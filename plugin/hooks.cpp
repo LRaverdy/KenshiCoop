@@ -1919,8 +1919,11 @@ void hk_buyMe(void* building, int answer) {
 void hk_confirmDismantle(void* building, int answer) {
     auto v = KenshiWorld::View();
     KenshiWorld* w = TheWorld();
-    if (g_hostCall || !v->active || !v->client || !w) return o_confirmDismantle(building, answer);
-    if (answer == 2) w->NoteLocalBuildAction(building, kc::BuildActionKind::Dismantle, answer);
+    if (g_hostCall || !v->active || !w) return o_confirmDismantle(building, answer);
+    // 0.3.15: the host's own "yes" goes through the session as a client's does (Session::HostBuildings follows
+    // the building before the game destroys it, so that every client is told it is gone)
+    if (answer == 2 && w->NoteLocalBuildAction(building, kc::BuildActionKind::Dismantle, answer)) return;
+    if (!v->client) o_confirmDismantle(building, answer);
 }
 // 0.3.7: the UPGRADE button of a building's panel (a MyGUI delegate on a virtual member: the thunks
 // `mov rax,[rcx]; jmp [rax+258h]` / `[rax+260h]` call the Building's vtable slots 0x258 / 0x260).

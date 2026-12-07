@@ -260,7 +260,7 @@ public:
     // purchase / dismantling confirmed in the game's window (client: asked of the host); the host's
     // own purchase went through; the game destroyed an object for good.
     void NoteBuildCapture(const BuildArgs& a, void* created);
-    void NoteLocalBuildAction(void* building, kc::BuildActionKind kind, int answer);
+    bool NoteLocalBuildAction(void* building, kc::BuildActionKind kind, int answer);   // false: not queued
     void NoteHostBought(void* building);
     void NoteObjectDestroyed(void* obj);
     // tests: a placement as build mode would make it (client: asked of the host; host: built and

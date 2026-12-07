@@ -762,6 +762,13 @@ struct FakeWorld : IWorld {
             b.flags = uint8_t(a.arg ? b.flags | kSitePaused : b.flags & ~kSitePaused);
             return true;
         }
+        // the window's dismantle of a finished building ("instant..."): destroyed at once; as in the real world,
+        // only a followed building is reported as removed
+        if (a.kind == BuildActionKind::Dismantle && a.sid.rfind("instant", 0) == 0) {
+            if (tracked.count(h.serial)) bldgRemoved.push_back(h);
+            bldgs.erase(h.serial);
+            return true;
+        }
         b.flags |= kSiteDismantling;
         return true;
     }
@@ -4021,6 +4028,24 @@ static void TestBuildings() {
     Run({{&host, &hw}, {&cli, &cw}}, 4.0, [&] { auto* c = findSid(cw, "shop"); return c && c->ours; });
     CHECK(findSid(hw, "shop") && findSid(hw, "shop")->ours && !findSid(hw, "shop")->forSale && hw.money == 900);
     CHECK(findSid(cw, "shop") && findSid(cw, "shop")->ours && !findSid(cw, "shop")->forSale);
+    // 0.3.15 (23/11, plopette's research bench): a finished building that was in the save before the session
+    // (nobody follows it), dismantled from its window: destroyed at once on the host, gone on the client too;
+    // then the same asked by the host player
+    for (FakeWorld* w : {&hw, &cw})
+        for (const char* sid : {"instantbench", "instantbed"}) {
+            FakeWorld::FakeBldg b;
+            b.sid = sid;
+            b.pos = std::string(sid) == "instantbench" ? Vec3{500, 0, 500} : Vec3{600, 0, 600};
+            b.flags = kSiteComplete;
+            w->bldgs[w->bldgSerial++] = b;
+        }
+    cw.bldgActions.push_back({BuildActionKind::Dismantle, 2, "instantbench", Vec3{500, 0, 500}});
+    Run({{&host, &hw}, {&cli, &cw}}, 4.0, [&] { return findSid(cw, "instantbench") == nullptr; });
+    CHECK(!findSid(hw, "instantbench") && !findSid(cw, "instantbench"));
+    CHECK(findSid(hw, "instantbed") && findSid(cw, "instantbed"));
+    hw.bldgActions.push_back({BuildActionKind::Dismantle, 2, "instantbed", Vec3{600, 0, 600}});
+    Run({{&host, &hw}, {&cli, &cw}}, 4.0, [&] { return findSid(cw, "instantbed") == nullptr; });
+    CHECK(!findSid(hw, "instantbed") && !findSid(cw, "instantbed"));
 }
 
 // ---- lot B

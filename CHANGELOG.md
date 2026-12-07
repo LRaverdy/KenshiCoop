@@ -4,10 +4,20 @@ Du plus récent au plus ancien. Chaque entrée correspond à un commit (son iden
 parenthèses). L'état détaillé de chaque fonctionnalité est dans
 [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md).
 
-## Non publié : v0.3.15 (branche `food-share`)
+## v0.3.15 (7 décembre 2026)
 
-Protocole inchangé (36). Seul l'hôte a besoin de cette version.
+Protocole inchangé (36), compatible avec la 0.3.14 ; tout le monde met à jour (hôte et clients) pour garder la même version.
 
+- **Un bâtiment démonté restait visible chez les clients** (signalé le 23/11 à 22:37 ; journal de l'hôte :
+  « [plopette] dismantles Petit Établi Rech. » à 22:29:24 sans « building removed », puis rob1 qui redemande
+  quatre fois le démontage d'un établi « not found »). Le démontage par la fenêtre du bâtiment détruit le
+  bâtiment tout de suite chez l'hôte, et l'hôte n'annonçait que la disparition des bâtiments qu'il suit : ceux
+  posés pendant la session et les chantiers. Un bâtiment fini déjà présent dans la sauvegarde disparaissait donc
+  chez l'hôte seul. L'hôte suit maintenant le bâtiment juste avant de le démonter (`TrackBuilding`), et son propre
+  « oui » passe par le même chemin que celui d'un client (exécuté au tick suivant). Les clients 0.3.13 / 0.3.14
+  reçoivent l'annonce normalement (`BuildRemove`, retrouvé par modèle et position). Tests unitaires
+  55 588/55 588 (`TestBuildings` : bâtiment fini d'avant la session démonté par le client, puis par l'hôte) ;
+  **pas encore testé en jeu**.
 - **Les persos d'un joueur ne mangeaient pas la nourriture du sac d'un autre joueur** (signalé le 23/11 et le
   7/12). L'option du jeu « Partager la nourriture » ne regarde que les sacs à dos de l'escouade du perso
   affamé, et chaque joueur a ses propres escouades. Chez l'hôte, cette recherche voit maintenant les persos de
