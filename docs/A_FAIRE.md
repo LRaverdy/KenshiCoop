@@ -2,6 +2,29 @@
 
 Remontés par les parties entre amis. Chaque entrée garde la date et ce qu'on a vu.
 
+## 7 décembre 2026 : murs, améliorations, tourelles, mannequins par un client (demande de l'utilisateur)
+
+« Il faut que les murs, les améliorations des murs, les tourelles et les mannequins soient posables, améliorables et
+utilisables par les clients de bout en bout. » Nouvelle expérience `python tools/coop_test.py defenses [--speed 2]`
+(branche `fix-defenses`, docs/TESTS.md). Aucun correctif du mod n'a été nécessaire jusqu'ici : chaque échec vu venait
+du test lui-même.
+
+- **Vérifié en jeu (07/12, 19:30-19:48, vitesse 1)** : le client pose un Mur Improvisé (`3005-Walls.mod`) et le bâtit
+  avec son perso (avancement 0,1 → 1,0 identique, mêmes matériaux) ; son UPGRADE en fait le Mur Défensif II
+  (`3004-Walls.mod`) chez l'hôte et chez lui, l'ancien modèle disparu partout (point 1 du 6/11 : le mur, vérifié par un
+  client). Tourelle Harpon : posée par le client, amélioration en MkII par le client puis par l'hôte, identiques
+  partout ; visée tournée par l'hôte, même point chez le client. Mannequin Exerc. MkI : posé par le client, MkII par le
+  client, MkIII par l'hôte, identiques partout. Inventaires identiques à la fin.
+- **Reste à vérifier** (prochain passage en jeu, puis `--speed 2` et `--speed 3`) : le perso du client qui bâtit le
+  niveau amélioré, la tourelle et le mannequin (le test donnait les plaques en alliage de cuivre au lieu des plaques
+  de fer, et l'inventaire plein refusait le reste : corrigé dans le test, sac porté et plaques `42159` d'abord) ; le
+  perso du client qui **prend une tourelle finie** (ordre 146, accepté par l'hôte : la tourelle compte comme machine) ;
+  l'**entraînement sur un mannequin fini** et l'expérience gagnée ; l'amélioration d'un mur par l'**hôte** (second mur
+  du test). Le second passage du 07/12 (20:03) ne compte pas : une sonde lancée à la main a envoyé la commande de test
+  `host` au client, qui a coupé sa connexion.
+- Le Mur Défensif II ne propose plus d'amélioration (`target268=none`) dans ce jeu de données : un mur n'a qu'un
+  niveau au-dessus du Mur Improvisé.
+
 ## 23 novembre 2026, soir : partie en v0.3.14 avec plopette et rob1 (journal de l'hôte `KenshiCoop.log`, 21:39-)
 
 Hôte en 0.3.14 (publiée le soir même). Journal de rob1 : `KenshiCoop-clientsob1-2026-11-23_21-42-48.log`.
@@ -18,7 +41,7 @@ Hôte en 0.3.14 (publiée le soir même). Journal de rob1 : `KenshiCoop-clients
    normalement (Coffre Métal de l'hôte en 21 s). Seul chantier resté ouvert : l'Atelier Rech. III amélioré par
    plopette à 22:12:15 (UPGRADE par un client, jamais vu en vraie partie). À reproduire sur `kctest_live`, hôte
    seul puis avec un client.
-3. **Corrigé et testé en jeu le 7/12 (branche `food-share`, commit a088b1f, pas encore fusionné)** : l'option du jeu
+3. **Corrigé et testé en jeu le 7/12 (publié en 0.3.15)** : l'option du jeu
    « Partager la nourriture » ne regarde que les sacs à dos de l'escouade du perso affamé ; l'hôte y ajoute
    maintenant les persos des autres escouades de joueurs (`coop_test.py foodshare`). Les stockages de nourriture
    ne sont pas concernés (non vérifié). Signalement d'origine :

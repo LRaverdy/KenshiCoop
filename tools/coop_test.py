@@ -11312,6 +11312,152 @@ def exp_nightitems(host, cli):
             check(f"{fn.__name__} : s'est deroule sans exception", False, repr(e))
 
 
+WALL_I = "3005-Walls.mod"              # Mur Improvise: its UPGRADE makes the Mur Defensif II, then III, IV, V
+HARPOON_TURRET = "2870-gamedata.base"   # Tourelle Harpon
+DUMMY_I = "898-gamedata.base"           # Mannequin Exerc. MkI (upgrades into MkII, MkIII)
+
+
+def _until(pred, secs, step=1.0):
+    t0 = time.time()
+    while time.time() - t0 < secs:
+        if pred():
+            return True
+        time.sleep(step)
+    return pred()
+
+
+DEF_STOCK = {}   # exp_defenses: what the client's character is given before each site (item sid -> count)
+
+
+def _restock(host, own):
+    """Materials (and iron plates, for turrets) back in the client's character's hands before a site."""
+    for sid, n in DEF_STOCK.items():
+        log("restock", sid, cmd(host, f"giveitem {sid} {n} {own}")[1][:80], "| now", cmd(host, f"invcount {own} {sid}")[1])
+
+
+def _client_builds(host, cli, own, sid, pos, label, secs=150):
+    """The client's character builds the unfinished `sid` at `pos` (its right click); the same progress on the
+    client. Finished at once by the host if the work stalls, so the next steps still run (that check fails)."""
+    _restock(host, own)
+    log(f"[{label}] client builds:", cmd(cli, f"buildreq {own} 2 {sid}"))
+    seen_c = set()
+    def done():
+        c = site_at(cli, sid, pos, own)
+        if c:
+            seen_c.add(round(c[1], 2))
+        h = site_at(host, sid, pos, own)
+        return bool(h and h[2] & 1)
+    ok = _until(done, secs, 5)
+    check(f"{label} : construit par le perso du client chez l'hote", ok, site_at(host, sid, pos, own))
+    check(f"{label} : l'avancement bouge aussi chez le client", len(seen_c) > 1, sorted(seen_c)[:10])
+    if not ok:
+        log(f"[{label}] finished at once:", cmd(host, f"buildprogress {sid} 100000"))
+    time.sleep(3)
+    h, c = site_at(host, sid, pos, own), site_at(cli, sid, pos, own)
+    check(f"{label} : termine pareil chez le client", bool(h and c and h[2] & 1 and c[2] & 1 and abs(h[1] - c[1]) < 0.01), f"{h} / {c}")
+
+
+def _upgrades(host, cli, own, sid, pos, what, clickers=None):
+    """The panel's UPGRADE on the building `sid` at `pos`, clicked by the client then by the host (or
+    `clickers`), while the game offers one; each new level is a site again, built by the client's character.
+    The building nearest to squad member 0 with that template is the one clicked (keep others farther)."""
+    for n, who in enumerate(clickers or (cli, host)):
+        tgt = cmd(host, f"buildupgrade {sid} 0")[1]
+        m = re.search(r"target268=(\S+)", tgt)
+        nxt = m.group(1) if m and m.group(1) != "none" else None
+        log(f"{what} upgrade {n + 1}: {sid} -> {nxt} ({tgt})")
+        if not nxt:
+            check(f"{what} : le jeu propose une amelioration", n > 0, tgt)
+            break
+        label = f"{what} amelioration {n + 1} ({'client' if who == cli else 'hote'})"
+        log(f"[{label}] UPGRADE:", cmd(who, f"buildupgrade {sid} 1"))
+        check(f"{label} : il change chez l'hote", _until(lambda: site_at(host, nxt, pos, own), 15), site_at(host, sid, pos, own))
+        check(f"{label} : et chez le client", _until(lambda: site_at(cli, nxt, pos, own), 10), site_at(cli, sid, pos, own))
+        check(f"{label} : plus de modele d'avant nulle part", not site_at(host, sid, pos, own) and not site_at(cli, sid, pos, own),
+              f"{site_at(host, sid, pos, own)} / {site_at(cli, sid, pos, own)}")
+        h = site_at(host, nxt, pos, own)
+        if h and not h[2] & 1:
+            _client_builds(host, cli, own, nxt, pos, label)
+        sid = nxt
+    return sid
+
+
+def exp_defenses(host, cli, speed=1.0):
+    """Walls, wall upgrades, turrets and training dummies, end to end by a CLIENT through the players' paths
+    (build mode placement, right click to build, the panel's UPGRADE, right click to man / train), the host
+    and the client compared at every step; `speed` = the game speed the whole run goes at."""
+    own = _night_setup(host, cli, "defenses")
+    if own is None:
+        summary()
+        return
+    log("research:", cmd(host, "researchall"))
+    time.sleep(8)
+    key = sorted(dump(host, "def_keys")["squad"])[own]
+    mat = find_material(host)
+    log("money", cmd(host, "givemoney 50000"))
+    # a Traders Backpack Medium: room for the materials (they stack in it; one a cell elsewhere)
+    log("the client's character wears a backpack:", cmd(host, f"wearbag {own} 1498-gamedata.base"))
+    DEF_STOCK.clear()
+    DEF_STOCK["42159-gamedata.base"] = 4   # Plaques de Fer (turrets); first: a plate takes room the materials' stacks do not
+    DEF_STOCK[mat] = 12
+    log("stock:", DEF_STOCK)
+    if speed != 1.0:
+        log(f"speed x{speed}:", cmd(host, f"speed {speed}"))
+    time.sleep(3)
+
+    # 1. a wall, placed and built by the client, then upgraded (the client; a second one by the host: a wall
+    #    has a single upgrade)
+    _restock(host, own)
+    pos = construct_one(host, cli, cli, own, WALL_I, mat, [2], 60, "mur")
+    if pos:
+        _upgrades(host, cli, own, WALL_I, pos, "mur")
+    _restock(host, own)
+    pos = construct_one(host, cli, cli, own, WALL_I, mat, [2], 60, "mur 2")
+    if pos:
+        _upgrades(host, cli, own, WALL_I, pos, "mur 2", clickers=(host,))
+
+    # 2. a turret, placed and built by the client, manned by its character, turned the same everywhere
+    _restock(host, own)
+    pos = construct_one(host, cli, cli, own, HARPOON_TURRET, mat, [2], -60, "tourelle")
+    if pos:
+        mark = len(host_log())
+        log("client mans the turret:", cmd(cli, f"objreq {own} 146 Tourelle_Harpon"))
+        manned = _until(lambda: re.search(r"machine: .* workers 0 -> 1", host_log()[mark:]) is not None or kv_of(host, f"orders {key}").get("tasks", 0) > 0, 40)
+        check("tourelle : le perso du client la prend chez l'hote", manned, kv_of(host, f"orders {key}"))
+        p = cmd(host, f"pos {own}")[1].split()
+        if len(p) > 1:
+            x, y, z = (float(v) for v in p[1].split(","))
+            log("host turns the turret:", cmd(host, f"turretaim 0 {x + 300:.0f} {y:.0f} {z + 100:.0f}"))
+            time.sleep(3)
+            th, tc = cmd(host, "turrets 1500")[1], cmd(cli, "turrets 1500")[1]
+            def aim(t):
+                e = [x for x in t.split()[1:] if ">" in x]
+                return tuple(float(v) for v in e[0].split(">")[1].replace("(nogun)", "").split(",")) if e else None
+            check("tourelle : visee identique chez le client", aim(th) and aim(tc) and dist(aim(th), aim(tc)) < 2, f"{th} / {tc}")
+        _upgrades(host, cli, own, HARPOON_TURRET, pos, "tourelle")
+
+    # 3. a training dummy, placed and built by the client; its character trains on it and learns; upgraded
+    _restock(host, own)
+    pos = construct_one(host, cli, cli, own, DUMMY_I, mat, [2], 0, "mannequin")
+    if pos:
+        stats = lambda pid: [float(v) for v in cmd(pid, f"stats {own}")[1].split()[1].split(",")]
+        before = stats(host)
+        mark = len(host_log())
+        log("client trains:", cmd(cli, f"objreq {own} 97 Mannequin_Exerc."))
+        check("mannequin : le perso du client s'entraine chez l'hote", _wait_training(host, key, mark, 40), kv_of(host, f"orders {key}"))
+        time.sleep(40)
+        h, c = stats(host), stats(cli)
+        check("mannequin : il apprend chez l'hote", sum(h) > sum(before) + 0.01, f"{sum(before):.2f} -> {sum(h):.2f}")
+        diff = [(i, h[i], c[i]) for i in range(min(len(h), len(c))) if abs(h[i] - c[i]) > 0.05]
+        check("mannequin : memes competences chez le client", not diff, diff[:4])
+        _upgrades(host, cli, own, DUMMY_I, pos, "mannequin")
+    if speed != 1.0:
+        cmd(host, "speed 1")
+    rep = compare(dump(host, "h_defenses_end"), dump(cli, "c_defenses_end"), "defenses_end")
+    check("defenses : inventaires identiques a la fin", rep["inventory_mismatch"] == 0, rep["inventory_mismatch_sample"])
+    summary()
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="what", required=True)
@@ -11355,6 +11501,9 @@ def main():
     lc = sub.add_parser("lootclick")
     lc.add_argument("--save", default="kctest_base")
     lc.add_argument("--keep", action="store_true")
+    dfn = sub.add_parser("defenses", help="0.3.15: wall, wall upgrades, turret, training dummy: placed, built, upgraded and used by a client")
+    dfn.add_argument("--save", default="kctest_base")
+    dfn.add_argument("--speed", type=float, default=1.0, help="game speed for the whole run (1, 2 or 3)")
     sk = sub.add_parser("soak", help="stability: speeds 1-2-3-2-1, rapid speed/pause changes, client speed requests, "
                         "activity on both sides; every 30 s alive, frozen comparison, round trip, memory")
     sk.add_argument("--save", default="kctest_base")
@@ -11953,6 +12102,8 @@ def main():
             globals()["exp_" + a.what](host, cli)   # 0.3.5 lot 4 (night-items)
         elif a.what == "walk":
             exp_walk(host, cli)
+        elif a.what == "defenses":
+            exp_defenses(host, cli, a.speed)
         elif a.what == "soak":
             exp_soak(host, cli, a.minutes)
         elif a.what == "lootclick":
